@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 모션 드럼 패드 - Premium</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js"></script>
+    <style>
+        :root {
+            /* Premium Ocean/Dark Glass Aesthetics */
+            --bg-gradient: linear-gradient(135deg, #020617 0%, #082f49 100%);
+            --glass-bg: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --glass-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            
+            --accent-glow: 0 0 25px rgba(14, 165, 233, 0.5);
+            --accent-primary: #0ea5e9;
+            --accent-secondary: #38bdf8;
+            --danger-primary: #ef4444;
+            --danger-secondary: #f87171;
+            
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* CSS 퍼포먼스 크래시를 유발하던 무거운 Background Blur Animation 로직 완전 제거 */
+
+        /* 🪟 Glass Container */
+        .container {
+            width: 100%;
+            max-width: 950px;
+            background: #0f172a; /* 그래픽 카드 과부하 방지를 위해 단색 불투명 배경으로 대체 */
+            border: 1px solid var(--glass-border);
+            border-radius: 2rem;
+            padding: 3rem;
+            box-shadow: var(--glass-shadow);
+            display: flex;
+            flex-direction: column;
+            gap: 2.5rem;
+        }
+
+        .header-section {
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            font-weight: 900;
+            margin: 0;
+            background: linear-gradient(110deg, #38bdf8, #bae6fd, #38bdf8);
+            background-size: 200% 100%;
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 40px rgba(56, 189, 248, 0.3);
+            letter-spacing: -1.5px;
+            animation: shine 5s linear infinite;
+        }
+        
+        @keyframes shine {
+            to { background-position: -200% center; }
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            font-size: 1.15rem;
+            font-weight: 300;
+            letter-spacing: 0.5px;
+        }
+
+        /* ⌨️ Glowing Text Area */
+        .typing-box {
+            width: 100%;
+            padding: 2rem;
+            border-radius: 1.5rem;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            color: #bae6fd;
+            font-size: 2.8rem;
+            font-weight: 900;
+            text-align: center;
+            min-height: 140px;
+            resize: none;
+            outline: none;
+            box-shadow: inset 0 10px 30px rgba(0,0,0,0.5);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            line-height: 1.3;
+        }
+        @keyframes dynamic-shake {
+            0%, 100% { transform: scale(1.02) translateX(0); }
+            15% { transform: scale(1.02) translateX(-15px) rotate(-1deg); }
+            30% { transform: scale(1.02) translateX(12px) rotate(1deg); }
+            45% { transform: scale(1.02) translateX(-10px) rotate(-1deg); }
+            60% { transform: scale(1.02) translateX(8px) rotate(0.5deg); }
+            75% { transform: scale(1.02) translateX(-5px) rotate(-0.5deg); }
+        }
+        .typing-box.active {
+            border-color: var(--accent-primary);
+            box-shadow: inset 0 5px 20px rgba(0,0,0,0.5), var(--accent-glow);
+            text-shadow: 0 0 15px rgba(56, 189, 248, 0.8);
+            background: rgba(14, 165, 233, 0.1);
+            animation: dynamic-shake 0.3s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        .typing-box::placeholder {
+            color: rgba(148, 163, 184, 0.4);
+            font-size: 1.5rem;
+            font-weight: 500;
+        }
+
+        /* 🔘 Premium Button */
+        .controls {
+            display: flex;
+            justify-content: center;
+        }
+
+        button {
+            padding: 1rem 3.5rem;
+            border: none;
+            border-radius: 999px;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            color: #fff;
+            font-family: inherit;
+            font-size: 1.25rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 10px 25px -5px rgba(14, 165, 233, 0.5);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            position: relative;
+            overflow: hidden;
+        }
+        button::after {
+            content: ''; position: absolute; top: -50%; left: -50%;
+            width: 200%; height: 200%;
+            background: rgba(255,255,255,0.2);
+            transform: rotate(45deg) translateY(-100%);
+            transition: transform 0.6s;
+        }
+        button:hover::after { transform: rotate(45deg) translateY(100%); }
+        button:hover {
+            transform: translateY(-5px) scale(1.03);
+            box-shadow: 0 15px 35px -5px rgba(14, 165, 233, 0.7);
+        }
+        button:active { transform: translateY(2px) scale(0.95); }
+        button:disabled { background: #475569; pointer-events: none; box-shadow: none; opacity: 0.5; }
+        
+        button.danger {
+            background: linear-gradient(135deg, var(--danger-primary), var(--danger-secondary));
+            box-shadow: 0 10px 25px -5px rgba(239, 68, 68, 0.5);
+        }
+        button.danger:hover { box-shadow: 0 15px 35px -5px rgba(239, 68, 68, 0.7); }
+
+        /* 🎥 Layout for Video & Labels */
+        .main-content {
+            display: none; /* hidden by default */
+            flex-direction: row;
+            gap: 3rem;
+            align-items: center;
+            justify-content: center;
+        }
+        .main-content.active { display: flex; animation: fade-in 0.8s ease-out forwards; }
+        
+        @keyframes fade-in {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 768px) {
+            .main-content { flex-direction: column; }
+        }
+
+        .video-wrapper {
+            flex: 1;
+            width: 100%;
+            max-width: 400px;
+            aspect-ratio: 1;
+            background: #000;
+            border-radius: 2rem;
+            overflow: hidden;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 30px 60px rgba(0,0,0,0.6), inset 0 0 20px rgba(14,165,233,0.3);
+            position: relative;
+            display: flex; align-items: center; justify-content: center;
+        }
+        canvas { width: 100%; height: 100%; object-fit: cover; }
+
+        #label-container {
+            flex: 1.2;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 1.2rem;
+        }
+
+        .prediction-item {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 1.2rem;
+            padding: 1.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        .prediction-item:hover {
+            transform: translateX(8px);
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(14, 165, 233, 0.3);
+        }
+
+        .prediction-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--text-main);
+            letter-spacing: 0.5px;
+        }
+        .class-prob { color: var(--accent-secondary); }
+
+        .progress-bar-bg {
+            width: 100%; height: 14px;
+            background: rgba(0,0,0,0.4);
+            border-radius: 999px;
+            overflow: hidden;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,0.5);
+            position: relative;
+        }
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #38bdf8, #0ea5e9);
+            border-radius: 999px;
+            transition: width 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.3s ease;
+            width: 0%;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+        }
+
+        #loader {
+            display: none; color: var(--accent-secondary); font-weight: 700;
+            text-align: center; font-size: 1.2rem; padding-top: 1rem;
+            animation: pulse-glow 1.5s infinite alternate;
+        }
+        @keyframes pulse-glow {
+            0% { opacity: 0.6; text-shadow: 0 0 10px transparent; }
+            100% { opacity: 1; text-shadow: 0 0 25px var(--accent-primary); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="header-section">
+            <h1>✨ AI 모션 드럼 패드 ✨</h1>
+            <p class="subtitle">프리미엄 동작 인식 인터페이스 연동 시스템</p>
+        </div>
+
+        <textarea id="typing-output" class="typing-box" placeholder="왼손(쿵!) 또는 오른손(짝!) 동작을 인식합니다..." readonly></textarea>
+        
+        <div class="controls">
+            <button id="start-btn">🚀 카메라 켜기</button>
+        </div>
+        
+        <div id="loader">분석 엔진과 카메라를 불러오는 중입니다... 잠시만 기다려주세요 ⏳</div>
+
+        <div class="main-content" id="main-content">
+            <div class="video-wrapper">
+                <canvas id="canvas"></canvas>
+            </div>
+            <div id="label-container"></div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 🎧 Web Audio API - 효과음 합성기 (외부 파일 없이 자체 사운드 생성)
+         */
+        let audioCtx = null; // 오디오 컨버터 전역 변수 선언 (오류 방지를 위해 유저 제스쳐 이후에 바인딩)
+
+        function playKick() {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+            gain.gain.setValueAtTime(1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.5);
+        }
+
+        function playSnare() {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            
+            const bufferSize = audioCtx.sampleRate * 0.2;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+            const noiseFilter = audioCtx.createBiquadFilter();
+            noiseFilter.type = 'highpass';
+            noiseFilter.frequency.value = 1000;
+            const noiseGain = audioCtx.createGain();
+            noiseGain.gain.setValueAtTime(1, audioCtx.currentTime);
+            noiseGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+            noise.connect(noiseFilter);
+            noiseFilter.connect(noiseGain);
+            noiseGain.connect(audioCtx.destination);
+            noise.start(audioCtx.currentTime);
+
+            const osc = audioCtx.createOscillator();
+            const oscGain = audioCtx.createGain();
+            osc.connect(oscGain);
+            oscGain.connect(audioCtx.destination);
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(250, audioCtx.currentTime);
+            oscGain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            oscGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.2);
+        }
+
+        /**
+         * ⚙️ AI Pose Model Configuration
+         */
+        const CONFIG = {
+            MODEL_DIR: "./",                 
+            CAM_SIZE: 400,                   
+            MIN_CONFIDENCE: 0.5,             
+            TYPING_THRESH: 85,               
+            RESET_THRESH: 50,                
+            
+            ACTION_MAP: {
+                "왼손": { text: "쿵 ", sound: playKick },
+                "오른손": { text: "짝 ", sound: playSnare }
+            },
+            
+            LABEL_MAP: {
+                "class_4": "오른손",
+                "class_3": "왼손",
+                "왼손": "왼손",
+                "left": "왼손"
+            }
+        };
+
+        const elements = {
+            startBtn: document.getElementById("start-btn"),
+            loader: document.getElementById("loader"),
+            mainContent: document.getElementById("main-content"),
+            labelContainer: document.getElementById("label-container"),
+            canvas: document.getElementById("canvas"),
+            typingOutput: document.getElementById("typing-output")
+        };
+
+        const ctx = elements.canvas.getContext("2d");
+        
+        let model, webcam, maxPredictions;
+        let isPlaying = false;
+        let lastAction = "";
+        let uiBars = []; 
+        let lastActiveTime = Date.now();
+        let typingTimeout;
+
+        elements.startBtn.addEventListener("click", toggleApp);
+
+        async function toggleApp() {
+            // 브라우저 Audio 자동재생 차단(CORS) 방지를 위한 동적 초기화 로직 (리팩토링)
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                try {
+                    await audioCtx.resume(); 
+                } catch(e) {
+                    console.warn(e);
+                }
+            }
+            if (isPlaying) {
+                stopApp();
+            } else {
+                await startApp();
+            }
+        }
+
+        async function startApp() {
+            setLoadingState(true);
+
+            try {
+                const modelURL = CONFIG.MODEL_DIR + "model.json";
+                const metadataURL = CONFIG.MODEL_DIR + "metadata.json";
+                
+                model = await tmPose.load(modelURL, metadataURL);
+                maxPredictions = model.getTotalClasses();
+
+                webcam = new tmPose.Webcam(CONFIG.CAM_SIZE, CONFIG.CAM_SIZE, true); 
+                await webcam.setup(); 
+                await webcam.play();
+                
+                elements.canvas.width = CONFIG.CAM_SIZE; 
+                elements.canvas.height = CONFIG.CAM_SIZE;
+                buildLabelUI(maxPredictions);
+                
+                isPlaying = true;
+                setPlayingState(true);
+                lastActiveTime = Date.now();
+                window.requestAnimationFrame(loop);
+
+            } catch (error) {
+                handleError(error);
+            }
+        }
+
+        function stopApp() {
+            isPlaying = false;
+            if (webcam) webcam.stop();
+            lastAction = ""; 
+            setPlayingState(false);
+            elements.typingOutput.classList.remove('active');
+        }
+
+        async function loop(timestamp) {
+            if (!isPlaying) return;
+            webcam.update(); 
+            await predict();
+            window.requestAnimationFrame(loop);
+        }
+
+        async function predict() {
+            const { pose, posenetOutput } = await model.estimatePose(webcam.canvas);
+            const prediction = await model.predict(posenetOutput);
+
+            let topClass = "";
+            let highestProb = 0;
+
+            for (let i = 0; i < maxPredictions; i++) {
+                const probValue = Math.round(prediction[i].probability * 100);
+                const originalName = prediction[i].className;
+                const displayName = getMappedName(originalName);
+                
+                updateBarUI(i, displayName, probValue);
+
+                if (probValue > highestProb) {
+                    highestProb = probValue;
+                    topClass = displayName;
+                }
+            }
+
+            drawPose(pose);
+            processTypingLogic(topClass, highestProb);
+            
+            // 20초간 유휴 타임 체크
+            if (Date.now() - lastActiveTime > 20000) {
+                stopApp();
+                setTimeout(() => {
+                    alert("💤 20초간 어떠한 모션도 감지되지 않아 프로그램을 자동 종료했습니다.");
+                }, 100);
+            }
+        }
+
+        function getMappedName(name) {
+            for (const [key, val] of Object.entries(CONFIG.LABEL_MAP)) {
+                if (name === key || name.includes(key)) {
+                    return val;
+                }
+            }
+            return name;
+        }
+
+        function processTypingLogic(currentAction, probability) {
+            if (probability >= CONFIG.TYPING_THRESH) {
+                const actionData = CONFIG.ACTION_MAP[currentAction];
+                if (actionData) {
+                    lastActiveTime = Date.now();
+                    
+                    if (lastAction !== currentAction) {
+                        // 텍스트 추가 & 오디오 플레이
+                        elements.typingOutput.value += actionData.text;
+                        elements.typingOutput.scrollTop = elements.typingOutput.scrollHeight;
+                        if (actionData.sound) actionData.sound();
+                        
+                        // 타이핑 박스에 반짝이는 프리미엄 이펙트 효과 적용
+                        elements.typingOutput.classList.add('active');
+                        clearTimeout(typingTimeout);
+                        typingTimeout = setTimeout(() => {
+                            elements.typingOutput.classList.remove('active');
+                        }, 300);
+                    }
+                }
+                lastAction = currentAction;
+            } else if (probability < CONFIG.RESET_THRESH) {
+                lastAction = ""; 
+            }
+        }
+
+        function drawPose(pose) {
+            ctx.drawImage(webcam.canvas, 0, 0);
+            if (pose) {
+                tmPose.drawKeypoints(pose.keypoints, CONFIG.MIN_CONFIDENCE, ctx);
+                tmPose.drawSkeleton(pose.keypoints, CONFIG.MIN_CONFIDENCE, ctx);
+            }
+        }
+
+        function buildLabelUI(count) {
+            elements.labelContainer.innerHTML = "";
+            uiBars = [];
+
+            for (let i = 0; i < count; i++) {
+                const div = document.createElement("div");
+                div.className = "prediction-item";
+                div.innerHTML = `
+                    <div class="prediction-label">
+                        <span class="class-name">분석 중...</span>
+                        <span class="class-prob">0%</span>
+                    </div>
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" style="width: 0%"></div>
+                    </div>
+                `;
+                elements.labelContainer.appendChild(div);
+
+                uiBars.push({
+                    nameSpan: div.querySelector('.class-name'),
+                    probSpan: div.querySelector('.class-prob'),
+                    barFill: div.querySelector('.progress-bar-fill')
+                });
+            }
+        }
+
+        function updateBarUI(index, name, prob) {
+            const bar = uiBars[index];
+            bar.nameSpan.innerText = name;
+            bar.probSpan.innerText = prob + "%";
+            bar.barFill.style.width = prob + "%";
+            
+            // 확률별 그라데이션 변화 (마이크로 애니메이션 강화)
+            if (prob >= 80) {
+                bar.barFill.style.background = "linear-gradient(90deg, #10b981, #059669)";
+                bar.barFill.style.boxShadow = "0 0 15px rgba(16, 185, 129, 0.6)";
+            } else if (prob >= 50) {
+                bar.barFill.style.background = "linear-gradient(90deg, #38bdf8, #0ea5e9)";
+                bar.barFill.style.boxShadow = "0 0 10px rgba(56, 189, 248, 0.6)";
+            } else {
+                bar.barFill.style.background = "linear-gradient(90deg, #64748b, #475569)";
+                bar.barFill.style.boxShadow = "none";
+            }
+        }
+
+        function setLoadingState(isLoading) {
+            elements.startBtn.disabled = isLoading;
+            elements.loader.style.display = isLoading ? "block" : "none";
+        }
+
+        function setPlayingState(isPlayingNow) {
+            setLoadingState(false);
+            if (isPlayingNow) {
+                elements.mainContent.classList.add("active");
+                elements.startBtn.innerText = "🛑 시스템 중지 (절전 모드)";
+                elements.startBtn.classList.add("danger");
+            } else {
+                elements.mainContent.classList.remove("active");
+                elements.startBtn.innerText = "🚀 카메라 켜기";
+                elements.startBtn.classList.remove("danger");
+            }
+        }
+
+        function handleError(error) {
+            console.error(error);
+            let checkMessage = "";
+            if (error.name === "NotAllowedError") {
+                checkMessage = "카메라 권한이 거부되었습니다. 주소창 왼쪽 아이콘을 눌러 권한을 허용해주세요.";
+            } else if (error.name === "NotFoundError") {
+                checkMessage = "웹캠(카메라) 장치를 찾을 수 없습니다.";
+            } else {
+                checkMessage = "원인: " + error.message;
+            }
+            alert("구동 실패!\n\n" + checkMessage);
+            setLoadingState(false);
+        }
+    </script>
+</body>
+</html>
